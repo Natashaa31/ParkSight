@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "/Users/natashaa/Desktop/hack/Car Park/datasets",
+  "weights_dir": "weights",
+  "runs_dir": "runs",
+  "uuid": "664ef5b99c8270ecb9cc2d5f0bc70c54205e70d47987ff330666b21e4e712b3e",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

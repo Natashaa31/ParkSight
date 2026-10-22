@@ -1,0 +1,17 @@
+[
+  {
+    "image": "samples/pexels_9083321_erik_mclean.jpg",
+    "count": 88,
+    "note": "Manual count (approx.) from visual inspection; dense dealership lot"
+  },
+  {
+    "image": "samples/pexels_14869694_drone_lot.jpg",
+    "count": 27,
+    "note": "Manual count (approx.) from visual inspection; beach parking"
+  },
+  {
+    "image": "samples/pexels_9716240_kindel_media.jpg",
+    "count": 44,
+    "note": "Manual count (approx.) from visual inspection; van rows"
+  }
+]
