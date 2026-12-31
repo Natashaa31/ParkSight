@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+models/carpk_train/
+data/carpk_raw/
+*.pt
+!samples/
+.DS_Store
+eval/metrics.json

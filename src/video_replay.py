@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
+import yaml
+from ultralytics.trackers import BYTETracker
+from ultralytics.utils import IterableSimpleNamespace
+from ultralytics.utils.checks import check_yaml
 
 from src.detector import VehicleDetector
 
@@ -42,28 +46,45 @@ def _resize_frame(frame_bgr: np.ndarray, max_width: int) -> np.ndarray:
     return cv2.resize(frame_bgr, (max_width, nh), interpolation=cv2.INTER_AREA)
 
 
-def _annotate_tracks(frame_bgr: np.ndarray, result, low_conf_threshold: float) -> Tuple[np.ndarray, int, List[int]]:
-    """Draw tracked boxes from ultralytics result; return annotated frame, count, track ids."""
+def _new_tracker() -> BYTETracker:
+    """Build a fresh ByteTrack instance so IDs and track state never leak between videos."""
+    cfg = yaml.safe_load(Path(check_yaml("bytetrack.yaml")).read_text(encoding="utf-8"))
+    return BYTETracker(IterableSimpleNamespace(**cfg))
+
+
+def _assign_track_ids(tracker: BYTETracker, result) -> Dict[int, int]:
+    """Update the tracker and return {detection index: track ID} for confirmed tracks."""
+    tracks = tracker.update(result.boxes.cpu().numpy(), result.orig_img)
+    # Rows end with [track_id, score, cls, detection_index].
+    return {int(row[-1]): int(row[-4]) for row in tracks}
+
+
+def _annotate_tracks(
+    frame_bgr: np.ndarray, result, ids: Dict[int, int], low_conf_threshold: float
+) -> Tuple[np.ndarray, int, List[int]]:
+    """
+    Draw every detected box; return annotated frame, count, track ids.
+
+    ByteTrack only confirms a new track once it matches in a second frame, which fast
+    vehicles may never do at low sample rates. Those are still counted, without an ID.
+    """
     annotated = frame_bgr.copy()
     count = 0
     track_ids: List[int] = []
-    if result.boxes is None or len(result.boxes) == 0:
-        return annotated, 0, track_ids
 
     boxes = result.boxes.xyxy.cpu().numpy()
     confs = result.boxes.conf.cpu().numpy()
-    ids = result.boxes.id
-    id_arr = ids.cpu().numpy().astype(int) if ids is not None else None
 
     for i, (box, conf) in enumerate(zip(boxes, confs)):
         x1, y1, x2, y2 = map(int, box)
         low = float(conf) < low_conf_threshold
-        tid = int(id_arr[i]) if id_arr is not None else -(i + 1)
-        track_ids.append(tid)
+        tid = ids.get(i)
+        if tid is not None:
+            track_ids.append(tid)
         count += 1
         color = (0, 165, 255) if low else (0, 200, 0)
         cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
-        label = f"ID {tid} {conf:.2f}" if id_arr is not None else f"{conf:.2f}"
+        label = f"ID {tid} {conf:.2f}" if tid is not None else f"{conf:.2f}"
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
         cv2.rectangle(annotated, (x1, y1 - th - 4), (x1 + tw, y1), color, -1)
         cv2.putText(
@@ -104,6 +125,7 @@ def process_recorded_video(
     duration_sec = min(duration_sec, max_duration_sec) if duration_sec > 0 else max_duration_sec
 
     class_filter = list(detector.vehicle_classes.keys())
+    tracker = _new_tracker() if use_tracking else None
 
     interval = max(1, int(round(source_fps / max(target_sample_fps, 0.5))))
     max_frame = int(duration_sec * source_fps) if duration_sec > 0 else total_frames
@@ -122,18 +144,18 @@ def process_recorded_video(
         small = _resize_frame(frame, max_width)
         time_sec = frame_idx / source_fps
 
-        if use_tracking:
-            track_out = detector.model.track(
+        if tracker is not None:
+            det_out = detector.model.predict(
                 source=small,
-                persist=True,
                 conf=detector.conf,
                 iou=detector.iou,
                 imgsz=detector.imgsz,
                 verbose=False,
                 classes=class_filter,
-                tracker="bytetrack.yaml",
             )[0]
-            ann, count, tids = _annotate_tracks(small, track_out, detector.low_conf_threshold)
+            ann, count, tids = _annotate_tracks(
+                small, det_out, _assign_track_ids(tracker, det_out), detector.low_conf_threshold
+            )
         else:
             res = detector.detect(small)
             ann, count, tids = res.annotated_bgr, res.vehicle_count, []

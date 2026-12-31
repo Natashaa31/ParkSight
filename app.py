@@ -197,6 +197,7 @@ with tab_video:
             if sample.annotated_bgr is not None:
                 st.image(
                     cv2.cvtColor(sample.annotated_bgr, cv2.COLOR_BGR2RGB),
-                    caption="Green = confident; orange = low confidence. Labels show track IDs.",
+                    caption="Green = confident; orange = low confidence. Labels show track IDs; "
+                    "vehicles not yet matched across frames show confidence only.",
                     width="stretch",
                 )
