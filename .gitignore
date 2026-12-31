@@ -10,3 +10,4 @@ data/carpk_raw/
 .DS_Store
 eval/metrics.json
 Ultralytics/
+samples/stock-footage-*
